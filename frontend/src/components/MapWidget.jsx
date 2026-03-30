@@ -1,81 +1,110 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
+import L from 'leaflet';
+
+import iconUrl from 'leaflet/dist/images/marker-icon.png';
+import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
+import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
+
+const DefaultIcon = L.icon({
+  iconUrl,
+  iconRetinaUrl,
+  shadowUrl,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  tooltipAnchor: [16, -28],
+  shadowSize: [41, 41]
+});
+
+L.Marker.prototype.options.icon = DefaultIcon;
+
+const LocationUpdater = ({ lat, lng }) => {
+  const map = useMap();
+  useEffect(() => {
+    map.flyTo([lat, lng], map.getZoom());
+  }, [lat, lng, map]);
+  return null;
+};
+
+const BoundsUpdater = ({ markers }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (markers && markers.length > 0) {
+      const bounds = L.latLngBounds(markers.map(m => [m.lat, m.lng]));
+      if (markers.length === 1) {
+        map.flyTo([markers[0].lat, markers[0].lng], 15);
+      } else {
+        map.fitBounds(bounds, { padding: [50, 50] });
+      }
+    }
+  }, [markers, map]);
+  return null;
+};
+
+const DraggableMarker = ({ lat, lng, onLocationChange }) => {
+  useMapEvents({
+    click(e) {
+      if (onLocationChange) onLocationChange(e.latlng.lat, e.latlng.lng);
+    },
+  });
+
+  return (
+    <Marker
+      position={[lat, lng]}
+      draggable={true}
+      eventHandlers={{
+        dragend: (e) => {
+          const marker = e.target;
+          const position = marker.getLatLng();
+          if (onLocationChange) onLocationChange(position.lat, position.lng);
+        },
+      }}
+    />
+  );
+};
 
 const MapWidget = ({ lat, lng, onLocationChange, readOnly = false, markers = [] }) => {
-  const mapRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const markerInstanceRef = useRef(null);
+  const center = [lat || 20.5937, lng || 78.9629];
 
-  useEffect(() => {
-    // Wait for window.google to exist
-    const interval = setInterval(() => {
-      if (window.google) {
-        clearInterval(interval);
-        initMap();
-      }
-    }, 100);
-    return () => clearInterval(interval);
-  }, []);
+  return (
+    <div className="w-full h-full rounded-xl overflow-hidden shadow-lg border border-gray-700 pointer-events-auto">
+      <MapContainer
+        center={center}
+        zoom={15}
+        style={{ height: '100%', width: '100%', background: '#242f3e' }}
+        zoomControl={!readOnly}
+        dragging={!readOnly}
+        scrollWheelZoom={!readOnly}
+        doubleClickZoom={!readOnly}
+      >
+        <TileLayer
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        />
+        
+        {(!readOnly || markers.length === 0) && <LocationUpdater lat={center[0]} lng={center[1]} />}
+        {readOnly && markers.length > 0 && <BoundsUpdater markers={markers} />}
 
-  const initMap = () => {
-    if (!window.google) return;
+        {!readOnly && (
+          <DraggableMarker lat={center[0]} lng={center[1]} onLocationChange={onLocationChange} />
+        )}
 
-    if (!mapInstanceRef.current) {
-      mapInstanceRef.current = new window.google.maps.Map(mapRef.current, {
-        center: { lat, lng },
-        zoom: 16,
-        styles: [
-          { elementType: "geometry", stylers: [{ color: "#242f3e" }] },
-          { elementType: "labels.text.stroke", stylers: [{ color: "#242f3e" }] },
-          { elementType: "labels.text.fill", stylers: [{ color: "#746855" }] },
-          { featureType: "road", elementType: "geometry", stylers: [{ color: "#38414e" }] },
-          { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#212a37" }] },
-          { featureType: "water", elementType: "geometry", stylers: [{ color: "#17263c" }] },
-        ],
-        disableDefaultUI: readOnly,
-      });
-    }
+        {readOnly && markers.length > 0 && markers.map((m, idx) => {
+          const customIcon = m.icon ? L.icon({
+            iconUrl: m.icon,
+            iconSize: [32, 32],
+            iconAnchor: [16, 32],
+            popupAnchor: [0, -32],
+          }) : DefaultIcon;
 
-    if (!readOnly && !markers.length) {
-      if (!markerInstanceRef.current) {
-        markerInstanceRef.current = new window.google.maps.Marker({
-          position: { lat, lng },
-          map: mapInstanceRef.current,
-          draggable: true,
-          animation: window.google.maps.Animation.DROP,
-        });
-
-        window.google.maps.event.addListener(markerInstanceRef.current, 'dragend', () => {
-          const position = markerInstanceRef.current.getPosition();
-          if (onLocationChange) {
-            onLocationChange(position.lat(), position.lng());
-          }
-        });
-      }
-    }
-    
-    if (readOnly && markers.length > 0) {
-      // Clear old markers if any (for dashboard)
-      markers.forEach(m => {
-        new window.google.maps.Marker({
-          position: { lat: m.lat, lng: m.lng },
-          map: mapInstanceRef.current,
-          icon: m.icon || 'http://maps.google.com/mapfiles/ms/icons/red-dot.png',
-          title: m.title || 'Pothole'
-        });
-      });
-    }
-  };
-
-  useEffect(() => {
-    if (mapInstanceRef.current) {
-      mapInstanceRef.current.setCenter({ lat, lng });
-      if (markerInstanceRef.current && !readOnly) {
-        markerInstanceRef.current.setPosition({ lat, lng });
-      }
-    }
-  }, [lat, lng]);
-
-  return <div ref={mapRef} className="w-full h-full rounded-xl overflow-hidden shadow-lg border border-gray-700 pointer-events-auto" />;
+          return (
+            <Marker key={idx} position={[m.lat, m.lng]} icon={customIcon} title={m.title} />
+          );
+        })}
+      </MapContainer>
+    </div>
+  );
 };
 
 export default MapWidget;

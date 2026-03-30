@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FaUpload, FaMapMarkerAlt, FaSpinner, FaTimes } from 'react-icons/fa';
+import { FaUpload, FaMapMarkerAlt, FaSpinner, FaTimes, FaCamera } from 'react-icons/fa';
 import MapWidget from '../components/MapWidget';
 
 const ReportForm = () => {
@@ -10,6 +10,7 @@ const ReportForm = () => {
   const [location, setLocation] = useState({ lat: 20.5937, lng: 78.9629 });
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -19,14 +20,7 @@ const ReportForm = () => {
         (err) => console.log('Location access denied', err)
       );
     }
-    
-    if (!document.getElementById('google-maps-script')) {
-      const script = document.createElement('script');
-      script.id = 'google-maps-script';
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${import.meta.env.VITE_GOOGLE_MAPS_API_KEY}&libraries=places`;
-      script.async = true;
-      document.body.appendChild(script);
-    }
+
   }, []);
 
   const handleImageChange = (e) => {
@@ -34,6 +28,7 @@ const ReportForm = () => {
     if (file) {
       setImage(file);
       setPreview(URL.createObjectURL(file));
+      setError(null);
     }
   };
 
@@ -63,6 +58,8 @@ const ReportForm = () => {
       const data = await res.json();
       if (res.ok) {
         navigate('/confirmation', { state: { complaint: data } });
+      } else if (res.status === 409) {
+        setError(data.detail);
       } else {
         alert('Error: ' + data.detail);
       }
@@ -89,7 +86,7 @@ const ReportForm = () => {
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-2">Pothole Image</label>
             {!preview ? (
-              <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-gray-600 border-dashed rounded-xl cursor-pointer bg-gray-800/50 hover:bg-gray-800 hover:border-orange-accent/50 transition-all">
+              <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-gray-600 border-dashed rounded-xl cursor-pointer bg-gray-800/50 hover:bg-gray-800 hover:border-orange-accent/50 transition-all group relative">
                 <div className="flex flex-col items-center justify-center pt-5 pb-6">
                   <FaUpload className="w-10 h-10 mb-3 text-orange-accent group-hover:scale-110 transition-transform" />
                   <p className="mb-2 text-sm text-gray-400">
@@ -97,6 +94,12 @@ const ReportForm = () => {
                   </p>
                   <p className="text-xs text-gray-500">Camera access supported on mobile</p>
                 </div>
+                
+                {/* Camera Icon in bottom right corner */}
+                <div className="absolute bottom-4 right-4 bg-orange-accent/20 p-2.5 rounded-full border border-orange-accent/50 group-hover:bg-orange-accent/40 group-hover:scale-110 transition-all shadow-lg backdrop-blur-sm">
+                  <FaCamera className="text-orange-accent w-5 h-5" />
+                </div>
+
                 <input id="dropzone-file" type="file" className="hidden" accept="image/*" capture="environment" onChange={handleImageChange} required />
               </label>
             ) : (
@@ -126,9 +129,23 @@ const ReportForm = () => {
               className="block w-full rounded-xl bg-gray-800/50 border border-gray-700 text-white shadow-sm focus:border-orange-accent focus:ring-1 focus:ring-orange-accent transition-all p-3"
               placeholder="E.g., Large pothole in the middle lane causing severe traffic..."
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                setError(null);
+              }}
             />
           </div>
+
+          {error && (
+            <motion.div 
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              className="p-4 bg-red-400/10 border border-red-500/50 rounded-xl text-red-400 text-sm font-medium flex items-center gap-3"
+            >
+              <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+              {error}
+            </motion.div>
+          )}
 
           <button
             type="submit"

@@ -11,12 +11,27 @@ cloudinary.config(
     api_secret=os.getenv("CLOUDINARY_API_SECRET")
 )
 
+import uuid
+
 def upload_image(file_bytes: bytes, filename: str) -> str:
     if not os.getenv("CLOUDINARY_API_KEY"):
-        return "https://res.cloudinary.com/demo/image/upload/v1512569482/pothole.jpg"
+        # Save locally if no Cloudinary keys
+        os.makedirs("uploads", exist_ok=True)
+        unique_name = f"{uuid.uuid4()}_{filename}"
+        local_path = os.path.join("uploads", unique_name)
+        with open(local_path, "wb") as f:
+            f.write(file_bytes)
+        return f"/uploads/{unique_name}"
+        
     try:
         response = cloudinary.uploader.upload(file_bytes, folder="roadalert")
         return response.get("secure_url")
     except Exception as e:
         print(f"Cloudinary upload failed: {e}")
-        return "https://res.cloudinary.com/demo/image/upload/v1512569482/pothole.jpg"
+        # Save locally on failure
+        os.makedirs("uploads", exist_ok=True)
+        unique_name = f"{uuid.uuid4()}_{filename}"
+        local_path = os.path.join("uploads", unique_name)
+        with open(local_path, "wb") as f:
+            f.write(file_bytes)
+        return f"/uploads/{unique_name}"

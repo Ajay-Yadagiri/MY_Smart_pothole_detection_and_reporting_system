@@ -38,20 +38,22 @@ const AdminDashboard = () => {
 
   const getMarkerColor = (severity) => {
     switch (severity?.toLowerCase()) {
-      case 'low': return 'http://maps.google.com/mapfiles/ms/icons/green-dot.png';
-      case 'medium': return 'http://maps.google.com/mapfiles/ms/icons/yellow-dot.png';
-      case 'high': return 'http://maps.google.com/mapfiles/ms/icons/orange-dot.png';
-      case 'critical': return 'http://maps.google.com/mapfiles/ms/icons/red-dot.png';
-      default: return 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png';
+      case 'low': return 'https://maps.google.com/mapfiles/ms/icons/green-dot.png';
+      case 'medium': return 'https://maps.google.com/mapfiles/ms/icons/yellow-dot.png';
+      case 'high': return 'https://maps.google.com/mapfiles/ms/icons/orange-dot.png';
+      case 'critical': return 'https://maps.google.com/mapfiles/ms/icons/red-dot.png';
+      default: return 'https://maps.google.com/mapfiles/ms/icons/blue-dot.png';
     }
   };
 
-  const mapMarkers = complaints.map(c => ({
-    lat: c.latitude,
-    lng: c.longitude,
-    icon: getMarkerColor(c.ai_results?.severity),
-    title: `${c.complaint_id} - ${c.ai_results?.severity}`
-  }));
+  const mapMarkers = complaints
+    .filter(c => c.status !== 'Resolved')
+    .map(c => ({
+      lat: c.latitude,
+      lng: c.longitude,
+      icon: getMarkerColor(c.ai_results?.severity),
+      title: `${c.complaint_id} - ${c.ai_results?.severity}`
+    }));
 
   const centerLat = mapMarkers.length > 0 ? mapMarkers[0].lat : 20.5937;
   const centerLng = mapMarkers.length > 0 ? mapMarkers[0].lng : 78.9629;

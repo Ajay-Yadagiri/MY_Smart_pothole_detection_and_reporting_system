@@ -19,6 +19,20 @@ async def submit_complaint(
 ):
     try:
         complaint_id = f"RA-{datetime.now().strftime('%Y%m%d')}-{str(uuid.uuid4())[:4].upper()}"
+        
+        # Check for duplicates (within ~20m)
+        # Using status "Pending" or "In Progress"
+        duplicate = await complaints_collection.find_one({
+            "status": {"$in": ["Pending", "In Progress"]},
+            "latitude": {"$gte": latitude - 0.0002, "$lte": latitude + 0.0002},
+            "longitude": {"$gte": longitude - 0.0002, "$lte": longitude + 0.0002}
+        })
+        if duplicate:
+            raise HTTPException(
+                status_code=409, 
+                detail="A pothole at this location has already been reported. Our team is already looking into it."
+            )
+
         file_bytes = await image.read()
         
         # AI Analysis

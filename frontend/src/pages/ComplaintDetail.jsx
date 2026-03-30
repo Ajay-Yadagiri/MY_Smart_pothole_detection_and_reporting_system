@@ -92,9 +92,13 @@ const ComplaintDetail = () => {
         <motion.div initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} className="space-y-6">
           <div className="bg-navy-light rounded-2xl overflow-hidden shadow-xl border border-gray-800 relative group">
             <img 
-              src={complaint.image_url} 
+              src={complaint.image_url?.startsWith('/uploads') ? `${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${complaint.image_url}` : (complaint.image_url || 'https://via.placeholder.com/800x400/1e293b/94a3b8?text=No+Image')} 
               alt="Pothole" 
               className="w-full h-[400px] object-cover transition-transform duration-700 group-hover:scale-[1.02]" 
+              onError={(e) => {
+                 e.target.onerror = null; 
+                 e.target.src="https://via.placeholder.com/800x400/1e293b/94a3b8?text=Image+Unavailable";
+              }}
             />
             <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-xl border border-gray-700 font-mono text-white text-sm font-bold shadow-lg">
               {complaint.complaint_id}
