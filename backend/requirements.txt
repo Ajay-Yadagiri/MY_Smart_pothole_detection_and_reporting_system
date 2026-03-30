@@ -1,0 +1,11 @@
+fastapi[standard]
+uvicorn[standard]
+motor
+cloudinary
+ultralytics
+opencv-python-headless
+twilio
+python-multipart
+passlib[bcrypt]
+pyjwt
+python-dotenv
